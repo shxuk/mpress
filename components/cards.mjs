@@ -95,7 +95,7 @@ export function kickerHtml(lines, inlineArg = "") {
 		}
 	}
 	return compactHtml(
-		`<section class="wx-kicker"><p class="wx-kicker-series">${compText(main)}</p><p class="wx-kicker-top">${compText(topSub)}</p></section>`,
+		`<section class="wx-kicker"><section class="wx-kicker-series"><span class="wx-kicker-series-text">${compText(main)}</span></section><section class="wx-kicker-top"><span class="wx-kicker-top-text">${compText(topSub)}</span></section></section>`,
 	);
 }
 
@@ -105,13 +105,13 @@ export function followHtml(lines, title = "") {
 	const bodyLines = lines.map((l) => l.trim()).filter(Boolean);
 	const defaultLines = [
 		"1. 关注我，或者直接在公众号里发消息，我会收得到；",
-		"2. 「阅读原文」直接跳转博客，公众号上会一直发到11月30；",
-		"3. 推荐：AI搜索「shxuk.cn」，让AI帮你总结",
+		"2. 「阅读原文」直接跳转博客，博客持续更新 GEO 与 AI 落地指南；",
+		"3. 推荐：AI搜索「shxuk.cn」，让AI帮你总结全文。",
 	];
 	const items = bodyLines.length ? bodyLines : defaultLines;
-	const itemsHtml = items.map((line) => `<p class="wx-follow-orig">${compText(line)}</p>`).join("");
+	const itemsHtml = items.map((line) => `<section class="wx-follow-orig"><span class="wx-follow-orig-text">${compText(line)}</span></section>`).join("");
 	return compactHtml(
-		`<section class="wx-follow"><p class="wx-follow-head"><span class="wx-follow-brand">${compText(cleanTitle)}</span></p>${itemsHtml}</section>`,
+		`<section class="wx-follow"><section class="wx-follow-head"><span class="wx-follow-brand">${compText(cleanTitle)}</span></section>${itemsHtml}</section>`,
 	);
 }
 
@@ -122,11 +122,11 @@ export function leadHtml(lines, title = "") {
 		.split(/\n{2,}/)
 		.map((p) => p.replace(/\s*\n\s*/g, "").trim())
 		.filter(Boolean)
-		.map((p) => `<p class="wx-lead-body">${compText(p)}</p>`)
+		.map((p) => `<section class="wx-lead-body"><span class="wx-lead-body-text">${compText(p)}</span></section>`)
 		.join("\n");
 	const rawLabel = (title || "").trim();
 	const finalLabel = !rawLabel || rawLabel === "核心结论" ? "字多不看：" : rawLabel;
-	const label = `<p class="wx-lead-label">${xml(finalLabel)}</p>\n`;
+	const label = `<section class="wx-lead-label"><span class="wx-lead-label-text">${xml(finalLabel)}</span></section>\n`;
 	return compactHtml(`<section class="wx-lead">\n${label}${paragraphs}\n</section>`);
 }
 
@@ -228,11 +228,11 @@ export function versusHtml(lines, sectionTitle = "") {
 					return `<p class="wx-versus-row">${compText(line)}</p>`;
 				})
 				.join("\n");
-			return `<section class="wx-versus-card ${variant}"><p class="wx-versus-head">${tagHtml}<span class="wx-versus-title">${compText(title)}</span></p><section class="wx-versus-body">\n${rows}\n</section></section>`;
+			return `<section class="wx-versus-card ${variant}"><section class="wx-versus-head">${tagHtml}<span class="wx-versus-title">${compText(title)}</span></section><section class="wx-versus-body">\n${rows}\n</section></section>`;
 		})
 		.join("\n");
 
-	const head = sectionTitle ? `<p class="wx-versus-section-title">${xml(sectionTitle)}</p>\n` : "";
+	const head = sectionTitle ? `<section class="wx-versus-section-title">${xml(sectionTitle)}</section>\n` : "";
 	return compactHtml(`<section class="wx-versus">\n${head}${tracks}\n</section>`);
 }
 
@@ -257,7 +257,7 @@ export function checklistHtml(lines, title = "行动底牌清单") {
 		.join("\n");
 
 	return compactHtml(
-		`<section class="wx-checklist"><p class="wx-checklist-head">${xml(title || "行动清单")}</p>\n${rows}\n</section>`,
+		`<section class="wx-checklist"><section class="wx-checklist-head">${xml(title || "行动清单")}</section>\n${rows}\n</section>`,
 	);
 }
 
@@ -299,7 +299,7 @@ export function stepsHtml(lines, title = "") {
 						return `<p class="wx-step-row">${compText(line)}</p>`;
 					})
 					.join("\n");
-				return `<section class="wx-step-item${isWarn ? " wx-step-warn" : ""}"><table class="wx-step-table"><tbody><tr><td class="wx-step-no-td"><span class="wx-step-no${isWarn ? " wx-step-no-warn" : ""}">${isWarn ? "!" : no}</span></td><td class="wx-step-body-td"><section class="wx-step-content${isWarn ? " wx-step-content-warn" : ""}"><p class="wx-step-head"><span class="wx-step-title">${compText(stepTitle)}</span>${badgeHtml}</p>\n${rows}</section></td></tr></tbody></table></section>`;
+				return `<section class="wx-step-item${isWarn ? " wx-step-warn" : ""}"><table class="wx-step-table"><tbody><tr><td class="wx-step-no-td"><span class="wx-step-no${isWarn ? " wx-step-no-warn" : ""}">${isWarn ? "!" : no}</span></td><td class="wx-step-body-td"><section class="wx-step-content${isWarn ? " wx-step-content-warn" : ""}"><section class="wx-step-head"><span class="wx-step-title">${compText(stepTitle)}</span>${badgeHtml}</section>\n${rows}</section></td></tr></tbody></table></section>`;
 			})
 			.join("\n");
 	} else {
@@ -340,12 +340,12 @@ export function stepsHtml(lines, title = "") {
 					? `<span class="wx-step-badge${isWarn ? " wx-step-badge-warn" : ""}">${xml(badge)}</span>`
 					: "";
 				const descHtml = allDesc.map((d) => `\n<p class="wx-step-row">${compText(d)}</p>`).join("");
-				return `<section class="wx-step-item${isWarn ? " wx-step-warn" : ""}"><table class="wx-step-table"><tbody><tr><td class="wx-step-no-td"><span class="wx-step-no${isWarn ? " wx-step-no-warn" : ""}">${isWarn ? "!" : no}</span></td><td class="wx-step-body-td"><section class="wx-step-content${isWarn ? " wx-step-content-warn" : ""}"><p class="wx-step-head"><span class="wx-step-title">${compText(stepTitle)}</span>${badgeHtml}</p>${descHtml}</section></td></tr></tbody></table></section>`;
+				return `<section class="wx-step-item${isWarn ? " wx-step-warn" : ""}"><table class="wx-step-table"><tbody><tr><td class="wx-step-no-td"><span class="wx-step-no${isWarn ? " wx-step-no-warn" : ""}">${isWarn ? "!" : no}</span></td><td class="wx-step-body-td"><section class="wx-step-content${isWarn ? " wx-step-content-warn" : ""}"><section class="wx-step-head"><span class="wx-step-title">${compText(stepTitle)}</span>${badgeHtml}</section>${descHtml}</section></td></tr></tbody></table></section>`;
 			})
 			.join("\n");
 	}
 
-	const head = title ? `<p class="wx-steps-title">${xml(title)}</p>\n` : "";
+	const head = title ? `<section class="wx-steps-title">${xml(title)}</section>\n` : "";
 	return compactHtml(`<section class="wx-steps">\n${head}${itemsHtml}\n</section>`);
 }
 
@@ -356,10 +356,10 @@ export function verdictHtml(lines, title = "") {
 	const cleaned = lines.map((l) => l.trim()).filter(Boolean);
 	if (!cleaned.length) return "";
 	const [main, ...subs] = cleaned;
-	const labelHtml = title ? `<p class="wx-verdict-label">${xml(title)}</p>\n` : "";
-	const subHtml = subs.map((s) => `<p class="wx-verdict-sub">${compText(s)}</p>`).join("\n");
+	const labelHtml = title ? `<section class="wx-verdict-label">${xml(title)}</section>\n` : "";
+	const subHtml = subs.map((s) => `<section class="wx-verdict-sub">${compText(s)}</section>`).join("\n");
 	return compactHtml(
-		`<section class="wx-verdict">\n${labelHtml}<p class="wx-verdict-main">${compText(main)}</p>\n${subHtml}\n</section>`,
+		`<section class="wx-verdict">\n${labelHtml}<section class="wx-verdict-main">${compText(main)}</section>\n${subHtml}\n</section>`,
 	);
 }
 
@@ -461,6 +461,35 @@ export function githubCardHtml(repo) {
 	return compactHtml(
 		`<section class="wx-github-card"><p class="wx-github-card-label">GITHUB</p><p class="wx-github-card-repo">${xml(cleanRepo)}</p><p class="wx-github-card-url">${xml(repoUrl)}</p></section>`,
 	);
+}
+
+/**
+ * 无序并列平权卡组（pillars：不带编号、卡片平权展示，适合角色分工、结构性矛盾等）
+ * 用 `---` 分隔不同卡片；每张卡首行：`标题 | 标签（可选）`，后续为描述行
+ */
+export function pillarsHtml(lines, sectionTitle = "") {
+	const rawBlocks = lines
+		.join("\n")
+		.split(/^\s*-{3,}\s*$/m)
+		.map((b) => b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
+		.filter((b) => b.length);
+
+	if (!rawBlocks.length) return "";
+
+	const cards = rawBlocks
+		.map((block) => {
+			const [headRaw, ...rest] = block;
+			const [title, badge = ""] = headRaw.split("|").map((s) => s.trim());
+			const badgeHtml = badge ? `<span class="wx-pillar-badge">${xml(badge)}</span>` : "";
+			const rows = rest
+				.map((line) => `<p class="wx-pillar-row">${compText(line)}</p>`)
+				.join("\n");
+			return `<section class="wx-pillar-card"><section class="wx-pillar-head"><span class="wx-pillar-title">${compText(title)}</span>${badgeHtml}</section><section class="wx-pillar-body">\n${rows}\n</section></section>`;
+		})
+		.join("\n");
+
+	const head = sectionTitle ? `<section class="wx-pillars-section-title">${xml(sectionTitle)}</section>\n` : "";
+	return compactHtml(`<section class="wx-pillars">\n${head}${cards}\n</section>`);
 }
 
 /** 静态 HTML 盒子兜底（仅当模板把某个折叠组件显式设为 html-static 时启用） */

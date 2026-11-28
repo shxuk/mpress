@@ -12,3 +12,7 @@
 ## 3. Git 操作防御守则
 - 严禁在未经用户明确要求和审查的情况下擅自执行 `git push`。
 - 执行 `git add` 前必须先执行 `git status` 严格审查待提交文件，禁止盲目全量提交。
+
+## 4. `kit` 模板库与上游协同规范
+- **内容流水线拓扑**：`D:\03_内容创作\shxuknowledge`（纯母稿）⇄ `Y:\01_projects\blog\content`（博客排版稿）→ `Y:\06_services\mpress\work`（公众号加工稿）→ 微信草稿箱。
+- **规范与阈值唯一源**：所有组件配额、微信端禁用组件（如 `details`）、长文精简字数阈值（`trimTriggerZh`）及人味审核标准，**必须严格遵循 `Y:\01_projects\kit\SPEC.md` 与 `Y:\01_projects\kit\presets/*.json`**。严禁在此单边发明或修改规则，杜绝双端漂移。

@@ -58,6 +58,7 @@ node scripts/wechat.mjs gen 文章.md
 | `::: steps[标题]` ... `:::` | 流程步骤 / 阶梯组件（支持单行 `标题 \| 标签 \| 说明` 与 `---` 分隔多行块，含警示词自动切换红标） | `container:steps` |
 | `::: verdict[标题]` ... `:::` | 金句判词 / 核心结论卡（4px 墨青左竖线 + 浅墨青底 + 粗体主判词） | `container:verdict` |
 | `::: qa[标题]` ... `:::` | 核心拷问 / 问答卡组（`Q01` 墨青徽章 + 虚线分隔 `A` 回答，用 `---` 分隔） | `container:qa` |
+| `::: pillars[标题]` ... `:::` | 无序并列平权卡组（墨青细顶标 + 标题标签 + 描述行，用 `---` 分隔） | `container:pillars` |
 | 引用首行为 `TIP` / `NOTE` / `WARNING` / `IMPORTANT`，可跟标题 | 对应提示块；标题加粗，后续正文正常字重 | `box:*` |
 | `:::tip[标题]` / `:::note` / `:::warning` / `:::important` / `:::caution` / `:::info` / `:::danger` 等 | 对应提示块（兼容博客全套 Admonition 别名）；方括号标题加粗，后续正文正常字重 | `container:*` |
 | `::: githubcard <repo> :::` | GitHub 仓库引导卡片（浅底 + 左 3px 墨青竖线） | `container:githubcard` |

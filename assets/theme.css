@@ -15,6 +15,11 @@
 
 #wx-article p {
 	margin: 0.72em 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+		"Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	font-size: 16px;
+	line-height: 1.75;
+	color: #111819;
 }
 
 #wx-article p,
@@ -133,8 +138,23 @@
 	padding-left: 1.4em;
 }
 
+#wx-article ol {
+	list-style-type: decimal;
+}
+
+#wx-article ul {
+	list-style-type: disc;
+}
+
 #wx-article li {
 	margin: 0.25em 0;
+}
+
+#wx-article li .wx-li-inner,
+#wx-article li p,
+#wx-article li section {
+	margin: 0;
+	padding: 0;
 }
 
 #wx-article svg {
@@ -217,8 +237,22 @@
 	letter-spacing: 0.18em;
 	color: #d6f0f0;
 }
+#wx-article .wx-lead-label-text {
+	font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+	font-size: 11px;
+	line-height: 1.4;
+	font-weight: 700;
+	letter-spacing: 0.18em;
+	color: #d6f0f0;
+}
 #wx-article .wx-lead-body {
 	margin: 6px 0 0;
+	font-size: 15px;
+	line-height: 1.7;
+	letter-spacing: 0.015em;
+	color: #ffffff;
+}
+#wx-article .wx-lead-body-text {
 	font-size: 15px;
 	line-height: 1.7;
 	letter-spacing: 0.015em;
@@ -253,9 +287,23 @@
 	letter-spacing: -0.01em;
 	color: #111819;
 }
+#wx-article .wx-kicker-series-text {
+	font-size: 15px;
+	line-height: 1.38;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: #111819;
+}
 #wx-article .wx-kicker-top {
 	margin: 7px 0 0;
 	text-align: center;
+	font-size: 12px;
+	line-height: 1.45;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: #007275;
+}
+#wx-article .wx-kicker-top-text {
 	font-size: 12px;
 	line-height: 1.45;
 	font-weight: 600;
@@ -305,6 +353,12 @@
 }
 #wx-article .wx-follow-orig {
 	margin: 3px 0 0;
+	font-size: 12px;
+	line-height: 1.55;
+	font-weight: 600;
+	color: #007275;
+}
+#wx-article .wx-follow-orig-text {
 	font-size: 12px;
 	line-height: 1.55;
 	font-weight: 600;
@@ -815,6 +869,67 @@
 	color: #2d3839;
 }
 #wx-article .wx-qa-p:first-child {
+	margin-top: 0;
+}
+
+/* 无序并列平权卡组 (pillars) */
+#wx-article .wx-pillars {
+	margin: 18px 0;
+}
+#wx-article .wx-pillars-section-title {
+	margin: 0 0 8px;
+	font-size: 11px;
+	line-height: 1.45;
+	font-weight: 700;
+	letter-spacing: 0.14em;
+	color: #5d6667;
+}
+#wx-article .wx-pillar-card {
+	margin: 0 0 10px;
+	padding: 12px 14px;
+	border: 1px solid #d2dbdb;
+	border-top: 2px solid #007275;
+	border-radius: 8px;
+	background: #fafcfc;
+}
+#wx-article .wx-pillar-card:last-child {
+	margin-bottom: 0;
+}
+#wx-article .wx-pillar-head {
+	margin: 0 0 8px;
+	padding: 0 0 6px;
+	border-bottom: 1px solid #e2e9e9;
+	line-height: 1.45;
+}
+#wx-article .wx-pillar-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: #111819;
+	vertical-align: middle;
+}
+#wx-article .wx-pillar-badge {
+	display: inline-block;
+	margin: 0 0 0 8px;
+	padding: 1px 7px;
+	border: 1px solid #a8d0d1;
+	border-radius: 4px;
+	background: #edf5f5;
+	font-size: 11px;
+	font-weight: 600;
+	color: #007275;
+	vertical-align: middle;
+}
+#wx-article .wx-pillar-body {
+	margin: 0;
+	padding: 0;
+}
+#wx-article .wx-pillar-row {
+	margin: 5px 0 0;
+	font-size: 14px;
+	line-height: 1.6;
+	color: #111819;
+}
+#wx-article .wx-pillar-row:first-child {
 	margin-top: 0;
 }
 

@@ -30,6 +30,7 @@ import {
 	kickerHtml,
 	leadHtml,
 	metricsHtml,
+	pillarsHtml,
 	qaHtml,
 	quoteHtml,
 	stepsHtml,
@@ -319,6 +320,14 @@ function expandComponents(body) {
 				mapped("container:qa", openLine);
 				gap();
 				out.push(qaHtml(buf, argText));
+				out.push("");
+				continue;
+			}
+
+			if (kind === "pillars") {
+				mapped("container:pillars", openLine);
+				gap();
+				out.push(pillarsHtml(buf, argText));
 				out.push("");
 				continue;
 			}
@@ -767,6 +776,248 @@ function restoreSvgHeight(html) {
 	});
 }
 
+/** 查找与起始标签配对的闭合标签范围（支持同名标签任意深度嵌套） */
+function findBalancedTagEnd(html, openEnd, openRe, closeRe) {
+	let depth = 1;
+	let pos = openEnd;
+	while (pos < html.length) {
+		openRe.lastIndex = pos;
+		closeRe.lastIndex = pos;
+		const nextOpen = openRe.exec(html);
+		const nextClose = closeRe.exec(html);
+		if (!nextClose) return -1;
+		if (nextOpen && nextOpen.index < nextClose.index) {
+			depth++;
+			pos = nextOpen.index + nextOpen[0].length;
+		} else {
+			depth--;
+			if (depth === 0) {
+				return { innerEnd: nextClose.index, outerEnd: nextClose.index + nextClose[0].length };
+			}
+			pos = nextClose.index + nextClose[0].length;
+		}
+	}
+	return -1;
+}
+
+function isBlankHtmlFragment(fragment) {
+	const stripped = fragment
+		.replace(/<br\s*\/?>/gi, "")
+		.replace(/<[^>]+>/g, "")
+		.replace(/&nbsp;|&#160;/gi, " ")
+		.trim();
+	return stripped.length === 0;
+}
+
+function normalizeListItemInner(inner) {
+	const cleaned = normalizeWechatLists(inner).trim();
+	if (isBlankHtmlFragment(cleaned)) return "";
+
+	// 按顶层块级子元素拆分，将 <p> 转为 <section class="wx-li-inner">，裸行内文本/<strong> 统一包裹进 <section>
+	const parts = [];
+	const blockOpenRe = /<(ol|ul|p|section|div|blockquote|pre|table)(?:\s[^>]*)?>/gi;
+	let cursor = 0;
+
+	const pushInline = (raw) => {
+		const trimmed = raw.trim();
+		if (!trimmed || isBlankHtmlFragment(trimmed)) return;
+		parts.push(`<section class="wx-li-inner">${trimmed}</section>`);
+	};
+
+	while (cursor < cleaned.length) {
+		blockOpenRe.lastIndex = cursor;
+		const m = blockOpenRe.exec(cleaned);
+		if (!m) {
+			pushInline(cleaned.slice(cursor));
+			break;
+		}
+		if (m.index > cursor) {
+			pushInline(cleaned.slice(cursor, m.index));
+		}
+		const tag = m[1].toLowerCase();
+		const openStart = m.index;
+		const openEnd = openStart + m[0].length;
+		const openRe = new RegExp(`<${tag}(?:\\s[^>]*)?>`, "gi");
+		const closeRe = new RegExp(`</${tag}>`, "gi");
+		const balanced = findBalancedTagEnd(cleaned, openEnd, openRe, closeRe);
+		if (balanced === -1) {
+			pushInline(cleaned.slice(openStart));
+			break;
+		}
+		const blockInner = cleaned.slice(openEnd, balanced.innerEnd);
+		if (tag === "p") {
+			if (!isBlankHtmlFragment(blockInner)) {
+				parts.push(`<section class="wx-li-inner">${blockInner.trim()}</section>`);
+			}
+		} else {
+			parts.push(cleaned.slice(openStart, balanced.outerEnd));
+		}
+		cursor = balanced.outerEnd;
+	}
+
+	return parts.join("");
+}
+
+/**
+ * 微信列表规范化：
+ * 1) 递归剔除 <ol>/<ul> 与 <li> 之间的所有空白与换行，防止微信编辑器把 \n 解析为空序号/空圆点；
+ * 2) 过滤空 <li>；
+ * 3) 将 <li> 内裸行内内容（含 <strong>标题</strong>：正文）或 <p> 统一包裹为 <section class="wx-li-inner">，防止微信强制折行。
+ */
+function normalizeWechatLists(html) {
+	const listOpenRe = /<(ol|ul)(?:\s[^>]*)?>/gi;
+	let out = "";
+	let cursor = 0;
+
+	while (cursor < html.length) {
+		listOpenRe.lastIndex = cursor;
+		const m = listOpenRe.exec(html);
+		if (!m) {
+			out += html.slice(cursor);
+			break;
+		}
+		out += html.slice(cursor, m.index);
+		const tag = m[1].toLowerCase();
+		const openTag = m[0];
+		const openEnd = m.index + openTag.length;
+		const openRe = new RegExp(`<${tag}(?:\\s[^>]*)?>`, "gi");
+		const closeRe = new RegExp(`</${tag}>`, "gi");
+		const balanced = findBalancedTagEnd(html, openEnd, openRe, closeRe);
+		if (balanced === -1) {
+			out += html.slice(m.index);
+			break;
+		}
+
+		const inner = html.slice(openEnd, balanced.innerEnd);
+		const liOpenRe = /<li(?:\s[^>]*)?>/gi;
+		const liCloseRe = /<\/li>/gi;
+		const items = [];
+		let liCursor = 0;
+
+		while (liCursor < inner.length) {
+			liOpenRe.lastIndex = liCursor;
+			const lm = liOpenRe.exec(inner);
+			if (!lm) break;
+			const liOpenTag = lm[0];
+			const liOpenEnd = lm.index + liOpenTag.length;
+			const liBal = findBalancedTagEnd(inner, liOpenEnd, /<li(?:\s[^>]*)?>/gi, liCloseRe);
+			if (liBal === -1) break;
+			const liBody = normalizeListItemInner(inner.slice(liOpenEnd, liBal.innerEnd));
+			if (liBody) {
+				items.push(`${liOpenTag}${liBody}</li>`);
+			}
+			liCursor = liBal.outerEnd;
+		}
+
+		out += `${openTag}${items.join("")}</${tag}>`;
+		cursor = balanced.outerEnd;
+	}
+
+	return out;
+}
+
+/** 清理 juice 序列化后列表标签之间可能残留的空白换行 */
+function stripListInterTagWhitespace(html) {
+	return html
+		.replace(/(<(?:ol|ul)(?:\s[^>]*)?>)\s+(?=<li(?:\s[^>]*)?>|<\/(?:ol|ul)>)/gi, "$1")
+		.replace(/(<\/li>)\s+(?=<li(?:\s[^>]*)?>|<\/(?:ol|ul)>)/gi, "$1")
+		.replace(/(<li(?:\s[^>]*)?>)\s+(?=<(?:section|p|div|ol|ul)(?:\s[^>]*)?>)/gi, "$1")
+		.replace(/(<\/(?:section|p|div|ol|ul)>)\s+(?=<\/li>)/gi, "$1");
+}
+
+/** 第一道防线：本地静态 HTML 自查（gen 与 push 共同触发） */
+function auditWechatHtml(html) {
+	if (/(?:<(?:ol|ul)(?:\s[^>]*)?>|<\/li>)\s+(?=<li(?:\s[^>]*)?>|<\/(?:ol|ul)>)/i.test(html)) {
+		fail("结构", "列表标签间存在空白或换行，微信会渲染出空序号/空圆点", "检查 normalizeWechatLists / stripListInterTagWhitespace 处理链路");
+	}
+
+	const liOpenRe = /<li(?:\s[^>]*)?>/gi;
+	const liCloseRe = /<\/li>/gi;
+	let pos = 0;
+	while (pos < html.length) {
+		liOpenRe.lastIndex = pos;
+		const m = liOpenRe.exec(html);
+		if (!m) break;
+		const openEnd = m.index + m[0].length;
+		const bal = findBalancedTagEnd(html, openEnd, /<li(?:\s[^>]*)?>/gi, liCloseRe);
+		if (bal === -1) fail("结构", "存在未闭合的 <li> 标签", "检查列表 HTML 结构");
+		const inner = html.slice(openEnd, bal.innerEnd);
+		if (isBlankHtmlFragment(inner)) {
+			fail("结构", "检测到空的 <li> 列表项，微信会显示空序号或空圆点", "清理源稿空列表项或检查列表清洗逻辑");
+		}
+		if (!/^\s*<(?:section|p|div|ol|ul)(?:\s[^>]*)?>/i.test(inner)) {
+			fail("结构", "检测到未用 <section> 包裹的 <li> 裸行内内容，微信编辑器会强制拆行", "确保 normalizeWechatLists 包裹所有 <li> 内层文本");
+		}
+		pos = bal.outerEnd;
+	}
+
+	const openStrong = (html.match(/<strong\b[^>]*>/gi) || []).length;
+	const closeStrong = (html.match(/<\/strong>/gi) || []).length;
+	if (openStrong !== closeStrong) {
+		fail("结构", `<strong> 标签未成对闭合（开 ${openStrong} / 闭 ${closeStrong}）`, "检查源稿加粗标记与组件换行");
+	}
+
+	if (/^:::/m.test(html.replace(/<[^>]+>/g, "\n"))) {
+		fail("结构", "正文存在未解析的 ::: 容器指令残留", "检查 ::: 语法与闭合标记");
+	}
+
+	if (/<h3\b[^>]*>\s*\d+[.、．]\s*[\s\S]*?<\/h3>\s*<ol\b/i.test(html)) {
+		console.error("提示：检测到三级标题（###）含数字序号且紧跟有序列表，手机端易产生视觉序号重叠，建议去掉 ### 标题中的数字前缀。");
+	}
+}
+
+/** 第二道防线：推送后从微信草稿箱回读真机 HTML 体检 */
+async function verifyPushedDraft(token, mediaId, sentHtml) {
+	const res = await wechatRequest(
+		`${API}/draft/get?access_token=${token}`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ media_id: mediaId }),
+		},
+		"draft",
+	);
+	if (res.errcode) throw wechatError(res, "draft");
+	const liveContent = res.news_item?.[0]?.content || "";
+	if (!liveContent) {
+		fail("结构", "草稿箱回读正文为空", "请登录 mp.weixin.qq.com 核对草稿内容");
+	}
+
+	let emptyLi = 0;
+	const liOpenRe = /<li(?:\s[^>]*)?>/gi;
+	const liCloseRe = /<\/li>/gi;
+	let pos = 0;
+	while (pos < liveContent.length) {
+		liOpenRe.lastIndex = pos;
+		const m = liOpenRe.exec(liveContent);
+		if (!m) break;
+		const openEnd = m.index + m[0].length;
+		const bal = findBalancedTagEnd(liveContent, openEnd, /<li(?:\s[^>]*)?>/gi, liCloseRe);
+		if (bal === -1) break;
+		if (isBlankHtmlFragment(liveContent.slice(openEnd, bal.innerEnd))) {
+			emptyLi++;
+		}
+		pos = bal.outerEnd;
+	}
+
+	const splitStrongLi = (liveContent.match(/<li(?:\s[^>]*)?>\s*<strong[\s\S]*?<\/strong>\s*<section\b/gi) || []).length;
+	const countZh = (h) => (h.replace(/<[^>]+>/g, "").match(/[\u4e00-\u9fa5]/g) || []).length;
+	const sentZh = countZh(sentHtml);
+	const liveZh = countZh(liveContent);
+	const retainRatio = sentZh > 0 ? liveZh / sentZh : 1;
+	const retainPct = (retainRatio * 100).toFixed(1);
+
+	if (emptyLi > 0 || splitStrongLi > 0 || retainRatio < 0.95) {
+		fail(
+			"结构",
+			`微信草稿回读体检未通过：空列表项 ${emptyLi} · 列表加粗断行 ${splitStrongLi} · 正文保留率 ${retainPct}%`,
+			"检查微信富文本清洗规则与列表 DOM 结构",
+		);
+	}
+
+	console.log(`  回读体检：通过（空列表项 0 · 列表断行 0 · 正文保留率 ${retainPct}%）`);
+}
+
 function siteUrl() {
 	if (process.env.WECHAT_SITE_URL) return process.env.WECHAT_SITE_URL.replace(/\/+$/, "");
 	if (!BLOG_ROOT) return "";
@@ -831,7 +1082,7 @@ function renderArticle(built) {
 	}
 	const rawFile = fs.readFileSync(mdPath, "utf8");
 	const mdContent = rawFile.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/, "");
-	const rawHtml = md.render(mdContent);
+	const rawHtml = normalizeWechatLists(md.render(mdContent));
 	const themeCss = fs.existsSync(THEME) ? fs.readFileSync(THEME, "utf8") : "";
 
 	const wrappedHtml = `<section class="wx-article-root" id="wx-article">\n${rawHtml}\n</section>`;
@@ -847,8 +1098,11 @@ function renderArticle(built) {
 
 	mark("inline-render");
 	const site = siteUrl();
-	const html = site ? absolutizeLinks(restoreSvgHeight(inlinedHtml), site) : restoreSvgHeight(inlinedHtml);
+	const fixedSvgHtml = site ? absolutizeLinks(restoreSvgHeight(inlinedHtml), site) : restoreSvgHeight(inlinedHtml);
+	// 剥除列表标签间空白，并清除 <br> 后的换行与空格（防止微信后台将 <br>\n 清洗为空格 &nbsp;）
+	const html = stripListInterTagWhitespace(fixedSvgHtml).replace(/<br\s*\/?>\s+/gi, "<br>");
 	checkLinkForms(html);
+	auditWechatHtml(html);
 	fs.writeFileSync(path.join(built.dir, "body.html"), html, "utf8");
 	mark("svg-fix-write");
 	return html;
@@ -933,6 +1187,51 @@ document.documentElement.dataset.headSize = String(Math.round(size));
 }
 
 async function buildHeadImage(built) {
+	// 如果用户已有成品头图（通过 frontmatter 的 image 或命令行传入），直接使用该图片并智能裁切 1:1 正方形
+	if (built.cover && fs.existsSync(built.cover) && built.cover !== DEFAULT_COVER) {
+		const ext = path.extname(built.cover).toLowerCase() || ".jpg";
+		const pngPath = path.join(built.dir, `head-custom${ext}`);
+		fs.copyFileSync(built.cover, pngPath);
+
+		const squarePngPath = path.join(built.dir, "head-square-500x500.png");
+		const squareStdPath = path.join(built.dir, "head-square.png");
+
+		// 调用 Python PIL 读取真实尺寸并做 1:1 右半部插画无文字裁切
+		const pyCode = `
+from PIL import Image
+im = Image.open(r'${pngPath.replace(/\\/g, "/")}')
+w, h = im.size
+# 针对 21:9 / 2.35:1 头图：左侧 50% 为文字暗面，右侧 50% 为版画插图
+# 正方形边长为 h，优先定位在右半屏插图的视觉平衡重心（x1 约在 55%~58% 之间）
+target_x1 = int(w * 0.55)
+if target_x1 + h > w:
+    target_x1 = max(0, w - h)
+target_x2 = target_x1 + h
+crop_box = (target_x1, 0, target_x2, h)
+square = im.crop(crop_box)
+square.save(r'${squarePngPath.replace(/\\/g, "/")}')
+square.save(r'${squareStdPath.replace(/\\/g, "/")}')
+x1_ratio = target_x1 / float(w)
+x2_ratio = target_x2 / float(w)
+print(f'{x1_ratio:.6f}_0.000000_{x2_ratio:.6f}_1.000000')
+`.trim();
+
+		let crop1x1 = "";
+		for (const pyBin of ["python3", "python"]) {
+			const r = spawnSync(pyBin, ["-c", pyCode], { encoding: "utf8" });
+			if (r.status === 0 && r.stdout) {
+				crop1x1 = r.stdout.trim().split(/\r?\n/).pop();
+				break;
+			}
+		}
+
+		if (!crop1x1) {
+			crop1x1 = "0.576172_0.000000_1.000000_1.000000";
+		}
+
+		return { pngPath, tplChoice: "custom", crop1x1 };
+	}
+
 	const tplChoice = (built.coverTemplate || process.env.WECHAT_COVER_TEMPLATE || "e").toLowerCase();
 	const tplMap = {
 		a: "template-a.html",
@@ -1343,7 +1642,7 @@ async function push(built, html, credentials) {
 	const { html: content } = await inlineImages(html, built.abs, token, uploads, stats);
 	mark("body-images");
 
-	const { pngPath: head, tplChoice } = await buildHeadImage(built);
+	const { pngPath: head, tplChoice, crop1x1: customCrop1x1 } = await buildHeadImage(built);
 	mark("head-image");
 	const { buffer, name } = await readImage(head, built.abs);
 	const thumbImage = await uploadImage(buffer, name, token, uploads, stats);
@@ -1352,11 +1651,12 @@ async function push(built, html, credentials) {
 	mark("cover");
 
 	const crop1x1 =
-		tplChoice === "e"
+		customCrop1x1 ||
+		(tplChoice === "e"
 			? "0.694444_0.173629_0.972222_0.826371"
 			: tplChoice === "d"
 				? "0.711111_0.173629_0.988889_0.826371"
-				: "0.711111_0.065274_0.988889_0.718016";
+				: "0.711111_0.065274_0.988889_0.718016");
 	// 微信草稿 digest 上限 120 字符，截取干净的摘要用于分享卡片与列表预览
 	const digest = (built.summary || "").replace(/\s+/g, " ").trim().slice(0, 118);
 
@@ -1423,6 +1723,8 @@ async function push(built, html, credentials) {
 	mark("draft");
 
 	const mediaId = drafts[built.slug]?.media_id || previous;
+	await verifyPushedDraft(token, mediaId, content);
+	mark("verify");
 	console.log(`已${mode}草稿（未群发）`);
 	console.log(`  标题：${built.title}`);
 	console.log(`  原文：${built.sourceUrl || "(未设置)"}`);
