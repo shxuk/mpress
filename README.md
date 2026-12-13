@@ -458,6 +458,10 @@ mpress/
 
 欢迎 issue 和 PR。最想要的反馈：**你的公众号在哪个环节卡住了**——排版、图片、封面还是草稿写入。带着文章样例来提 issue 最好。
 
+## 作者
+
+由 **[shxuk](https://shxuk.cn/)** 维护，项目介绍与更多实战手册见官网 **[shxuk.cn](https://shxuk.cn/lab/mpress/)**。
+
 ## License
 
 [MIT](./LICENSE)
