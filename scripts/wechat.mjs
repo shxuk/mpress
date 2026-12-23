@@ -681,6 +681,7 @@ function buildArticle(source, sourceUrl) {
 	if (book && !title.includes(book)) {
 		title = `${book} ：${title}`;
 	}
+	const color = (data.color || data.palette || "").trim();
 	const tags = Array.isArray(data.tags) ? data.tags : data.tags ? [String(data.tags)] : [];
 	const category = (data.category || "").trim();
 	const seriesOrder = (data.seriesOrder || "").trim();
@@ -745,6 +746,7 @@ function buildArticle(source, sourceUrl) {
 		headBase,
 		summary,
 		book,
+		color,
 		tags,
 		category,
 		seriesOrder,
@@ -967,7 +969,7 @@ function auditWechatHtml(html) {
 }
 
 /** 第二道防线：推送后从微信草稿箱回读真机 HTML 体检 */
-async function verifyPushedDraft(token, mediaId, sentHtml) {
+async function verifyPushedDraft(token, mediaId, sentHtmlOrList) {
 	const res = await wechatRequest(
 		`${API}/draft/get?access_token=${token}`,
 		{
@@ -978,44 +980,52 @@ async function verifyPushedDraft(token, mediaId, sentHtml) {
 		"draft",
 	);
 	if (res.errcode) throw wechatError(res, "draft");
-	const liveContent = res.news_item?.[0]?.content || "";
-	if (!liveContent) {
-		fail("结构", "草稿箱回读正文为空", "请登录 mp.weixin.qq.com 核对草稿内容");
+	const sentList = Array.isArray(sentHtmlOrList) ? sentHtmlOrList : [sentHtmlOrList];
+	const items = res.news_item || [];
+	if (items.length !== sentList.length) {
+		fail("结构", `草稿箱回读篇数不匹配：期望 ${sentList.length} 篇，实际 ${items.length} 篇`, "请登录 mp.weixin.qq.com 核对草稿内容");
 	}
 
-	let emptyLi = 0;
-	const liOpenRe = /<li(?:\s[^>]*)?>/gi;
-	const liCloseRe = /<\/li>/gi;
-	let pos = 0;
-	while (pos < liveContent.length) {
-		liOpenRe.lastIndex = pos;
-		const m = liOpenRe.exec(liveContent);
-		if (!m) break;
-		const openEnd = m.index + m[0].length;
-		const bal = findBalancedTagEnd(liveContent, openEnd, /<li(?:\s[^>]*)?>/gi, liCloseRe);
-		if (bal === -1) break;
-		if (isBlankHtmlFragment(liveContent.slice(openEnd, bal.innerEnd))) {
-			emptyLi++;
-		}
-		pos = bal.outerEnd;
-	}
-
-	const splitStrongLi = (liveContent.match(/<li(?:\s[^>]*)?>\s*<strong[\s\S]*?<\/strong>\s*<section\b/gi) || []).length;
 	const countZh = (h) => (h.replace(/<[^>]+>/g, "").match(/[\u4e00-\u9fa5]/g) || []).length;
-	const sentZh = countZh(sentHtml);
-	const liveZh = countZh(liveContent);
-	const retainRatio = sentZh > 0 ? liveZh / sentZh : 1;
-	const retainPct = (retainRatio * 100).toFixed(1);
+	for (let idx = 0; idx < sentList.length; idx++) {
+		const sentHtml = sentList[idx];
+		const liveContent = items[idx]?.content || "";
+		if (!liveContent) {
+			fail("结构", `第 ${idx + 1} 篇草稿箱回读正文为空`, "请登录 mp.weixin.qq.com 核对草稿内容");
+		}
 
-	if (emptyLi > 0 || splitStrongLi > 0 || retainRatio < 0.95) {
-		fail(
-			"结构",
-			`微信草稿回读体检未通过：空列表项 ${emptyLi} · 列表加粗断行 ${splitStrongLi} · 正文保留率 ${retainPct}%`,
-			"检查微信富文本清洗规则与列表 DOM 结构",
-		);
+		let emptyLi = 0;
+		const liOpenRe = /<li(?:\s[^>]*)?>/gi;
+		const liCloseRe = /<\/li>/gi;
+		let pos = 0;
+		while (pos < liveContent.length) {
+			liOpenRe.lastIndex = pos;
+			const m = liOpenRe.exec(liveContent);
+			if (!m) break;
+			const openEnd = m.index + m[0].length;
+			const bal = findBalancedTagEnd(liveContent, openEnd, /<li(?:\s[^>]*)?>/gi, liCloseRe);
+			if (bal === -1) break;
+			if (isBlankHtmlFragment(liveContent.slice(openEnd, bal.innerEnd))) {
+				emptyLi++;
+			}
+			pos = bal.outerEnd;
+		}
+
+		const splitStrongLi = (liveContent.match(/<li(?:\s[^>]*)?>\s*<strong[\s\S]*?<\/strong>\s*<section\b/gi) || []).length;
+		const sentZh = countZh(sentHtml);
+		const liveZh = countZh(liveContent);
+		const retainRatio = sentZh > 0 ? liveZh / sentZh : 1;
+		const retainPct = (retainRatio * 100).toFixed(1);
+
+		if (emptyLi > 0 || splitStrongLi > 0 || retainRatio < 0.95) {
+			fail(
+				"结构",
+				`第 ${idx + 1} 篇微信草稿回读体检未通过：空列表项 ${emptyLi} · 列表加粗断行 ${splitStrongLi} · 正文保留率 ${retainPct}%`,
+				"检查微信富文本清洗规则与列表 DOM 结构",
+			);
+		}
+		console.log(`  回读体检[${idx + 1}/${sentList.length}]：通过（空列表项 0 · 列表断行 0 · 正文保留率 ${retainPct}%）`);
 	}
-
-	console.log(`  回读体检：通过（空列表项 0 · 列表断行 0 · 正文保留率 ${retainPct}%）`);
 }
 
 function siteUrl() {
@@ -1075,6 +1085,55 @@ function checkLinkForms(html) {
 	}
 }
 
+const PALETTES = {
+	墨蓝: {
+		primary: "#16324f",
+		secondary: "#1d3b5a",
+		tint: "#f0f4f8",
+		cardBg: "#f7f9fb",
+		border: "#cad6e2",
+		shadow: "rgba(22, 50, 79, 0.16)",
+	},
+	墨色: {
+		primary: "#22252a",
+		secondary: "#2f333a",
+		tint: "#f2f4f7",
+		cardBg: "#f7f8fa",
+		border: "#d0d4dc",
+		shadow: "rgba(34, 37, 42, 0.16)",
+	},
+	陈酿红: {
+		primary: "#5e2a27",
+		secondary: "#6e2f2b",
+		tint: "#fbf2f1",
+		cardBg: "#fdf7f7",
+		border: "#e2cfce",
+		shadow: "rgba(94, 42, 39, 0.16)",
+	},
+};
+
+function resolvePalette(built) {
+	if (built.color) {
+		if (/蓝|blue/i.test(built.color)) return "墨蓝";
+		if (/黑|石墨|graphite/i.test(built.color)) return "墨色";
+		if (/红|酒|wine/i.test(built.color)) return "陈酿红";
+		if (/青|绿|cyan/i.test(built.color)) return "墨青";
+	}
+	return "墨青";
+}
+
+function applyPaletteToCss(css, palette) {
+	const p = PALETTES[palette];
+	if (!p) return css;
+	return css
+		.replaceAll("#007275", p.primary)
+		.replaceAll("#006467", p.secondary)
+		.replaceAll("#f0f7f7", p.tint)
+		.replaceAll("#fafcfc", p.cardBg)
+		.replaceAll("#c7d1d1", p.border)
+		.replaceAll("rgba(0, 114, 117, 0.16)", p.shadow);
+}
+
 function renderArticle(built) {
 	const mdPath = path.join(built.dir, "article.md");
 	if (!fs.existsSync(mdPath)) {
@@ -1083,7 +1142,11 @@ function renderArticle(built) {
 	const rawFile = fs.readFileSync(mdPath, "utf8");
 	const mdContent = rawFile.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/, "");
 	const rawHtml = normalizeWechatLists(md.render(mdContent));
-	const themeCss = fs.existsSync(THEME) ? fs.readFileSync(THEME, "utf8") : "";
+	let themeCss = fs.existsSync(THEME) ? fs.readFileSync(THEME, "utf8") : "";
+	const palette = resolvePalette(built);
+	if (palette && palette !== "墨青") {
+		themeCss = applyPaletteToCss(themeCss, palette);
+	}
 
 	const wrappedHtml = `<section class="wx-article-root" id="wx-article">\n${rawHtml}\n</section>`;
 	let inlinedHtml = wrappedHtml;
@@ -1187,7 +1250,7 @@ document.documentElement.dataset.headSize = String(Math.round(size));
 }
 
 async function buildHeadImage(built) {
-	// 如果用户已有成品头图（通过 frontmatter 的 image 或命令行传入），直接使用该图片并智能裁切 1:1 正方形
+	// 如果用户已有成品头图（通过 frontmatter 的 image 或命令行传入），自动校准为 1800x766 (2.35:1) 并裁切 1:1 正方形
 	if (built.cover && fs.existsSync(built.cover) && built.cover !== DEFAULT_COVER) {
 		const ext = path.extname(built.cover).toLowerCase() || ".jpg";
 		const pngPath = path.join(built.dir, `head-custom${ext}`);
@@ -1196,13 +1259,28 @@ async function buildHeadImage(built) {
 		const squarePngPath = path.join(built.dir, "head-square-500x500.png");
 		const squareStdPath = path.join(built.dir, "head-square.png");
 
-		// 调用 Python PIL 读取真实尺寸并做 1:1 右半部插画无文字裁切
+		// 调用 Python PIL：若比例偏离 2.35:1（1800x766）或尺寸过大，自动居中裁切并缩放到 1800x766，再切 1:1
 		const pyCode = `
 from PIL import Image
 im = Image.open(r'${pngPath.replace(/\\/g, "/")}')
+if im.mode in ('RGBA', 'P') and '${ext}' in ('.jpg', '.jpeg'):
+    im = im.convert('RGB')
 w, h = im.size
-# 针对 21:9 / 2.35:1 头图：左侧 50% 为文字暗面，右侧 50% 为版画插图
-# 正方形边长为 h，优先定位在右半屏插图的视觉平衡重心（x1 约在 55%~58% 之间）
+target_ratio = 1800.0 / 766.0
+cur_ratio = w / float(h)
+if abs(cur_ratio - target_ratio) > 0.08 or w > 2400:
+    if cur_ratio < target_ratio:
+        new_h = int(round(w / target_ratio))
+        top = max(0, (h - new_h) // 2)
+        im = im.crop((0, top, w, top + new_h))
+    else:
+        new_w = int(round(h * target_ratio))
+        left = max(0, (w - new_w) // 2)
+        im = im.crop((left, 0, left + new_w, h))
+    im = im.resize((1800, 766), Image.Resampling.LANCZOS)
+    im.save(r'${pngPath.replace(/\\/g, "/")}', quality=92)
+    w, h = im.size
+
 target_x1 = int(w * 0.55)
 if target_x1 + h > w:
     target_x1 = max(0, w - h)
@@ -1632,23 +1710,12 @@ async function inlineImages(html, sourcePath, token, cache, stats) {
 
 // ---------- 草稿推送 ----------
 
-async function push(built, html, credentials) {
-	const { appId, secret } = credentials;
-	const token = await getToken(appId, secret);
-	mark("token");
-
-	const uploads = readJson(UPLOADS, {});
-	const stats = { uploaded: 0, cached: 0 };
+async function prepareArticle(built, html, token, uploads, stats, openComment, isSecondary = false) {
 	const { html: content } = await inlineImages(html, built.abs, token, uploads, stats);
-	mark("body-images");
-
 	const { pngPath: head, tplChoice, crop1x1: customCrop1x1 } = await buildHeadImage(built);
-	mark("head-image");
 	const { buffer, name } = await readImage(head, built.abs);
 	const thumbImage = await uploadImage(buffer, name, token, uploads, stats);
 	const thumb = thumbImage.media_id;
-	writeJson(UPLOADS, uploads);
-	mark("cover");
 
 	const crop1x1 =
 		customCrop1x1 ||
@@ -1660,18 +1727,33 @@ async function push(built, html, credentials) {
 	// 微信草稿 digest 上限 120 字符，截取干净的摘要用于分享卡片与列表预览
 	const digest = (built.summary || "").replace(/\s+/g, " ").trim().slice(0, 118);
 
-	const article = {
-		title: built.title,
-		author: AUTHOR,
-		...(digest ? { digest } : {}),
+	return {
 		content,
-		content_source_url: built.sourceUrl || "",
-		thumb_media_id: thumb,
-		need_open_comment: 0,
-		only_fans_can_comment: 0,
-		pic_crop_1_1: crop1x1,
-		pic_crop_235_1: "0_0_1_1",
+		article: {
+			title: built.title,
+			author: AUTHOR,
+			...(digest ? { digest } : {}),
+			content,
+			content_source_url: built.sourceUrl || "",
+			thumb_media_id: thumb,
+			need_open_comment: openComment ? 1 : 0,
+			only_fans_can_comment: 0,
+			pic_crop_1_1: isSecondary ? "0_0_1_1" : crop1x1,
+			...(isSecondary ? {} : { pic_crop_235_1: "0_0_1_1" }),
+		},
 	};
+}
+
+async function push(built, html, credentials, openComment = false) {
+	const { appId, secret } = credentials;
+	const token = await getToken(appId, secret);
+	mark("token");
+
+	const uploads = readJson(UPLOADS, {});
+	const stats = { uploaded: 0, cached: 0 };
+	const { content, article } = await prepareArticle(built, html, token, uploads, stats, openComment);
+	writeJson(UPLOADS, uploads);
+	mark("cover");
 
 	const drafts = readJson(DRAFTS, {});
 	const previous = drafts[built.slug]?.media_id;
@@ -1733,12 +1815,94 @@ async function push(built, html, credentials) {
 	console.log(`  草稿箱：https://mp.weixin.qq.com/`);
 }
 
+async function pushMulti(groupSlug, sources, sourceUrl, openComment, credentials) {
+	const { appId, secret } = credentials;
+	const token = await getToken(appId, secret);
+	mark("token");
+
+	const uploads = readJson(UPLOADS, {});
+	const stats = { uploaded: 0, cached: 0 };
+	const articles = [];
+	const sentContents = [];
+
+	for (let i = 0; i < sources.length; i++) {
+		const src = sources[i];
+		const built = buildArticle(src, sourceUrl);
+		const html = renderArticle(built);
+		const { content, article } = await prepareArticle(built, html, token, uploads, stats, openComment, i > 0);
+		articles.push(article);
+		sentContents.push(content);
+	}
+	writeJson(UPLOADS, uploads);
+	mark("prepare-multi");
+
+	const drafts = readJson(DRAFTS, {});
+	const previous = drafts[groupSlug]?.media_id;
+	let mediaId = "";
+	let mode = "新建";
+
+	if (previous) {
+		let ok = true;
+		for (let i = 0; i < articles.length; i++) {
+			const upd = await wechatRequest(
+				`${API}/draft/update?access_token=${token}`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ media_id: previous, index: i, articles: articles[i] }),
+				},
+				"draft",
+			);
+			if (upd.errcode) {
+				ok = false;
+				break;
+			}
+		}
+		if (ok) {
+			mediaId = previous;
+			mode = "更新";
+		}
+	}
+
+	if (!mediaId) {
+		const res = await wechatRequest(
+			`${API}/draft/add?access_token=${token}`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ articles }),
+			},
+			"draft",
+		);
+		if (res.errcode) throw wechatError(res, "draft");
+		mediaId = res.media_id;
+	}
+
+	drafts[groupSlug] = {
+		media_id: mediaId,
+		title: articles[0]?.title || groupSlug,
+		count: articles.length,
+		updated_at: new Date().toISOString(),
+	};
+	writeJson(DRAFTS, drafts);
+	mark("draft");
+
+	await verifyPushedDraft(token, mediaId, sentContents);
+	mark("verify");
+	console.log(`已${mode}多图文草稿（${articles.length} 篇，未群发）`);
+	console.log(`  头条：${articles[0]?.title}`);
+	console.log(`  原文：${sourceUrl || "(未设置)"}`);
+	console.log(`  media_id：${mediaId}`);
+	console.log(`  图片：新上传 ${stats.uploaded} / 复用 ${stats.cached}`);
+}
+
 // ---------- 入口 ----------
 
 async function main() {
 	const args = process.argv.slice(2);
 	const command = args[0];
 	const rest = args.slice(1);
+	const openComment = rest.includes("--open-comment");
 	const sourceUrl = rest.includes("--source-url")
 		? rest[rest.indexOf("--source-url") + 1] || ""
 		: "";
@@ -1752,14 +1916,28 @@ async function main() {
 	}
 	const source = positional[0] || "";
 
-	if (!command || !["gen", "push"].includes(command) || !source) {
+	if (!command || !["gen", "push", "push-multi"].includes(command) || !source) {
 		console.error(
-			"usage: wechat.mjs <gen|push> <文章.md> [--source-url URL] [--timing]\n" +
-				"  gen       按固定模板生成内联 HTML 和 layout.json，不联网\n" +
-				"  push      生成 + 换图片地址 + 合成头图 + 新建/更新草稿\n" +
-				"  --timing  把每个阶段耗时打到 stderr",
+			"usage: wechat.mjs <gen|push|push-multi> <文章.md|groupSlug> [文章...] [--source-url URL] [--open-comment] [--timing]\n" +
+				"  gen         按固定模板生成内联 HTML 和 layout.json，不联网\n" +
+				"  push        生成 + 换图片地址 + 合成头图 + 新建/更新草稿\n" +
+				"  push-multi  将多篇文档合并为一条多图文草稿并推送\n" +
+				"  --open-comment  开启留言（默认所有人可留言）\n" +
+				"  --timing    把每个阶段耗时打到 stderr",
 		);
 		process.exit(64);
+	}
+
+	if (command === "push-multi") {
+		const groupSlug = positional[0];
+		const sources = positional.slice(1);
+		if (sources.length === 0) {
+			fail("参数", "push-multi 需要至少 1 篇 Markdown 文章路径", "wechat.mjs push-multi <slug> <a.md> <b.md>...");
+		}
+		const credentials = loadCredentials();
+		await pushMulti(groupSlug, sources, sourceUrl, openComment, credentials);
+		printTiming("push-multi");
+		return;
 	}
 
 	const built = buildArticle(source, sourceUrl);
@@ -1786,7 +1964,7 @@ async function main() {
 		return;
 	}
 
-	await push(built, html, credentials);
+	await push(built, html, credentials, openComment);
 	printTiming("push");
 }
 

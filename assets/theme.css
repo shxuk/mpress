@@ -4,29 +4,30 @@
  * 公众号画布固定白底 #ffffff。
  */
 #wx-article {
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-		"Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 	font-size: 16px;
-	line-height: 1.7;
-	color: #111819;
-	letter-spacing: 0.01em;
+	line-height: 1.75;
+	color: #333333;
+	letter-spacing: 0.03em;
+	text-align: left;
 	word-break: break-word;
 }
 
 #wx-article p {
-	margin: 0.72em 0;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-		"Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	margin: 0.95em 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 	font-size: 16px;
 	line-height: 1.75;
-	color: #111819;
+	letter-spacing: 0.03em;
+	text-align: left;
+	color: #333333;
 }
 
 #wx-article p,
 #wx-article li,
 #wx-article td,
 #wx-article th {
-	color: #111819;
+	color: #333333;
 }
 
 #wx-article h1,
@@ -66,7 +67,7 @@
 }
 
 #wx-article strong {
-	color: #111819;
+	color: #222222;
 	font-weight: 700;
 }
 
@@ -147,7 +148,13 @@
 }
 
 #wx-article li {
-	margin: 0.25em 0;
+	margin: 0.35em 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	font-size: 16px;
+	line-height: 1.75;
+	letter-spacing: 0.03em;
+	text-align: left;
+	color: #333333;
 }
 
 #wx-article li .wx-li-inner,
@@ -155,6 +162,12 @@
 #wx-article li section {
 	margin: 0;
 	padding: 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	font-size: 16px;
+	line-height: 1.75;
+	letter-spacing: 0.03em;
+	text-align: left;
+	color: #333333;
 }
 
 #wx-article svg {
@@ -1089,16 +1102,15 @@
 
 /* 长引 + 出处（紧凑留白，手机端不空荡） */
 #wx-article .wx-quote {
-	margin: 14px 0;
+	margin: 16px 0;
 	padding: 2px 0 2px 14px;
-	border-left: 2px solid #111819;
+	border-left: 2px solid #007275;
 }
 #wx-article .wx-quote-text {
 	margin: 0;
-	font-family: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
 	font-size: 16px;
-	line-height: 1.68;
-	color: #111819;
+	line-height: 1.72;
+	color: #555555;
 }
 #wx-article .wx-quote-source {
 	margin: 6px 0 0;
@@ -1140,7 +1152,7 @@
 
 /* 通栏图 + 图注 */
 #wx-article .wx-figure {
-	margin: 18px 0 0;
+	margin: 18px 0 16px;
 }
 #wx-article .wx-figure img {
 	display: block;
