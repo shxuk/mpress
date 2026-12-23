@@ -38,6 +38,7 @@ import {
 	versusHtml,
 } from "../components/cards.mjs";
 import { renderSvgFold } from "../components/svg-fold.mjs";
+import { renderSvgMasthead } from "../components/svg-masthead.mjs";
 
 const md = new MarkdownIt({
 	html: true,
@@ -1160,6 +1161,10 @@ function renderArticle(built) {
 	}
 
 	mark("inline-render");
+	const masthead = renderSvgMasthead();
+	if (masthead) {
+		inlinedHtml = inlinedHtml.replace(/(<section\b[^>]*\bid="wx-article"[^>]*>)/i, `$1\n${masthead}\n`);
+	}
 	const site = siteUrl();
 	const fixedSvgHtml = site ? absolutizeLinks(restoreSvgHeight(inlinedHtml), site) : restoreSvgHeight(inlinedHtml);
 	// 剥除列表标签间空白，并清除 <br> 后的换行与空格（防止微信后台将 <br>\n 清洗为空格 &nbsp;）
